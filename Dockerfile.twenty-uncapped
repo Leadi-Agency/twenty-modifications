@@ -1,0 +1,44 @@
+# syntax=docker/dockerfile:1
+#
+# OPENBAAR: dit bestand en de map huisstijl/ staan op https://github.com/Leadi-Agency/twenty-modifications (de broncode
+# van onze aangepaste versie, AGPL artikel 13). Zet er geen klantnamen, interne details of geheimen in, ook niet in comments.
+#
+# Leadi custom Twenty-image — heft de self-hosted workspace-cap op.
+#
+# WAAROM: Twenty (AGPL-community) capt een self-hosted instance op 5 workspaces zonder enterprise
+# key via de constante MAX_WORKSPACES_WITHOUT_ENTERPRISE_KEY (toegevoegd in PR #19036, 27-03-2026).
+# Die constante staat in AGPL-v3-gelicentieerde code (géén `/* @license Enterprise */`-header) en
+# mag onder AGPL worden aangepast. We raken de enterprise-KEY-validatie (commercieel gelicentieerd)
+# NIET aan — we hogen alleen de community-cap op.
+#
+# AGPL §13 vraagt dat gebruikers van een aangepaste versie de broncode kunnen krijgen: daarom staat deze laag openbaar
+# en linkt het inlogscherm ernaar (huisstijl/pas-toe.mjs).
+#
+# HOE: de call-site (sign-in-up.service.js) refereert de constante (niet inlined), dus het ophogen
+# van de compiled constant volstaat. De build faalt LUID als het patroon niet meer klopt na een
+# Twenty-upgrade — zo lever je nooit stil een ongepatchte image op.
+
+# Dit is de enige plek met de Twenty-versie (Dependabot werkt hem bij; compose.sh leest hem).
+FROM twentycrm/twenty:v2.65.1
+
+# Nieuwe cap (effectief onbeperkt). Tunebaar via --build-arg MAX_WORKSPACES=...
+ARG MAX_WORKSPACES=1000000
+
+# root voor de write; daarna terug naar de originele runtime-user (1000 = node).
+USER root
+RUN set -eu; \
+    d=/app/packages/twenty-server/dist/engine/core-modules/auth/constants; \
+    f=$(find "$d" -name '*.js' -exec grep -l 'MAX_WORKSPACES_WITHOUT_ENTERPRISE_KEY = 5;' {} + || true); \
+    [ "$(printf '%s\n' "$f" | grep -c .)" = 1 ] || { echo "PATCH FAIL: constante '= 5;' niet precies een keer gevonden in $d; herzie de patch voor deze Twenty-versie"; exit 1; }; \
+    sed -i "s/MAX_WORKSPACES_WITHOUT_ENTERPRISE_KEY = 5;/MAX_WORKSPACES_WITHOUT_ENTERPRISE_KEY = ${MAX_WORKSPACES};/" "$f"; \
+    grep -q "MAX_WORKSPACES_WITHOUT_ENTERPRISE_KEY = ${MAX_WORKSPACES};" "$f" || { echo "PATCH FAIL: sed niet toegepast"; exit 1; }; \
+    echo "OK: workspace-cap opgehoogd naar ${MAX_WORKSPACES}"
+# Een migratie op een grote tabel (een tijdlijn van ruim een miljoen regels) duurt langer dan de querylimiet van 10 s.
+# Alleen de upgrade krijgt meer tijd (30 min); de limiet van de draaiende server blijft.
+RUN set -eu; f=/app/entrypoint.sh; \
+    sed -i 's/if ! yarn command:prod upgrade; then/if ! PG_DATABASE_PRIMARY_TIMEOUT_MS=1800000 yarn command:prod upgrade; then/' "$f"; \
+    grep -q 'PG_DATABASE_PRIMARY_TIMEOUT_MS=1800000 yarn command:prod upgrade' "$f" || { echo "PATCH FAIL: upgrade-regel in entrypoint.sh niet gevonden"; exit 1; }
+# Huisstijl van Leadi; past hij niet op deze Twenty-versie, dan faalt de bouw (en wordt de update-PR rood).
+COPY huisstijl /tmp/huisstijl
+RUN node /tmp/huisstijl/pas-toe.mjs && rm -r /tmp/huisstijl
+USER 1000
