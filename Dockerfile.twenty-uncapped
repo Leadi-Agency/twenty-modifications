@@ -19,7 +19,7 @@
 # Twenty-upgrade — zo lever je nooit stil een ongepatchte image op.
 
 # Dit is de enige plek met de Twenty-versie (Dependabot werkt hem bij; compose.sh leest hem).
-FROM twentycrm/twenty:v2.65.1
+FROM twentycrm/twenty:v2.71.0
 
 # Nieuwe cap (effectief onbeperkt). Tunebaar via --build-arg MAX_WORKSPACES=...
 ARG MAX_WORKSPACES=1000000
