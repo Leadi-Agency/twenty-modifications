@@ -1,0 +1,25 @@
+# Dependabot: gebundelde updates, zodat er weinig PR's komen (gratis, loopt niet op onze servers).
+# Kleine versies samen in één PR, grote versies los. Een nieuwe versie moet 7 dagen oud zijn: kwaadaardige
+# pakketten worden meestal eerder ontdekt. Beveiligingsupdates wachten daar niet op.
+version: 2
+updates:
+  - package-ecosystem: docker
+    directory: "/"
+    schedule:
+      interval: monthly
+      time: "14:00"
+      timezone: Europe/Amsterdam
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      docker-klein:
+        applies-to: version-updates
+        update-types: [minor, patch]
+      docker-beveiliging:
+        applies-to: security-updates
+        patterns: ["*"]
+    ignore:
+      # een nieuwe hoofdversie van Node is een keuze: alleen versies met lange ondersteuning
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
