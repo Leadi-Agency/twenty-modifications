@@ -19,7 +19,7 @@
 # Twenty-upgrade — zo lever je nooit stil een ongepatchte image op.
 
 # Dit is de enige plek met de Twenty-versie (Dependabot werkt hem bij; compose.sh leest hem).
-FROM twentycrm/twenty:v2.72.0
+FROM twentycrm/twenty:v2.74.0
 
 # Nieuwe cap (effectief onbeperkt). Tunebaar via --build-arg MAX_WORKSPACES=...
 ARG MAX_WORKSPACES=1000000
@@ -36,8 +36,8 @@ RUN set -eu; \
 # Een migratie op een grote tabel (een tijdlijn van ruim een miljoen regels) duurt langer dan de querylimiet van 10 s.
 # Alleen de upgrade krijgt meer tijd (30 min); de limiet van de draaiende server blijft.
 RUN set -eu; f=/app/entrypoint.sh; \
-    sed -i 's/if ! yarn command:prod upgrade; then/if ! PG_DATABASE_PRIMARY_TIMEOUT_MS=1800000 yarn command:prod upgrade; then/' "$f"; \
-    grep -q 'PG_DATABASE_PRIMARY_TIMEOUT_MS=1800000 yarn command:prod upgrade' "$f" || { echo "PATCH FAIL: upgrade-regel in entrypoint.sh niet gevonden"; exit 1; }
+    sed -i 's/if ! yarn command:prod upgrade --disable-database-pause; then/if ! PG_DATABASE_PRIMARY_TIMEOUT_MS=1800000 yarn command:prod upgrade --disable-database-pause; then/' "$f"; \
+    grep -q 'PG_DATABASE_PRIMARY_TIMEOUT_MS=1800000 yarn command:prod upgrade --disable-database-pause' "$f" || { echo "PATCH FAIL: upgrade-regel in entrypoint.sh niet gevonden"; exit 1; }
 # Huisstijl van Leadi; past hij niet op deze Twenty-versie, dan faalt de bouw (en wordt de update-PR rood).
 COPY huisstijl /tmp/huisstijl
 RUN node /tmp/huisstijl/pas-toe.mjs && rm -r /tmp/huisstijl
